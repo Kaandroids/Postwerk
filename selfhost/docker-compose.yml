@@ -1,0 +1,89 @@
+# Postwerk — self-hosted
+#
+#   docker compose up -d        then open http://localhost:8080
+#
+# The first account you create becomes the administrator. Everything else is optional and set in
+# a .env file next to this one (see .env.example): a Gemini API key for the AI features, a port,
+# a public URL, SMTP for password-reset mail.
+
+name: postwerk
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: postwerk
+      POSTGRES_USER: postwerk
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postwerk}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postwerk -d postwerk"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    image: ghcr.io/kaandroids/postwerk-backend:${POSTWERK_VERSION:-latest}
+    restart: unless-stopped
+    environment:
+      SELF_HOSTED: "true"
+      ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-true}
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/postwerk
+      SPRING_DATASOURCE_USERNAME: postwerk
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-postwerk}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      # Left empty, both are generated on first start and kept in the backend_data volume.
+      JWT_SECRET: ${JWT_SECRET:-}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_CHAT_MODEL: ${GEMINI_CHAT_MODEL:-gemini-2.5-flash}
+      # Address people open Postwerk at: used in links (webhook URLs, mail) and for CORS.
+      APP_PUBLIC_BASE_URL: ${POSTWERK_URL:-http://localhost:8080}
+      APP_FRONTEND_BASE_URL: ${POSTWERK_URL:-http://localhost:8080}
+      CORS_ALLOWED_ORIGINS: ${POSTWERK_URL:-http://localhost:8080}
+      MAIL_ENABLED: ${MAIL_ENABLED:-false}
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-postwerk@localhost}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Postwerk}
+      APP_SYNC_INTERVAL_MS: ${APP_SYNC_INTERVAL_MS:-300000}
+    volumes:
+      - backend_data:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    stop_grace_period: 40s
+
+  web:
+    image: ghcr.io/kaandroids/postwerk-frontend:${POSTWERK_VERSION:-latest}
+    restart: unless-stopped
+    ports:
+      - "${POSTWERK_BIND:-127.0.0.1}:${POSTWERK_PORT:-8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  redis_data:
+  backend_data:

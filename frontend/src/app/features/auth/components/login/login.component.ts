@@ -3,6 +3,7 @@ import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { I18nService } from '../../../../core/services/i18n.service';
 import { AuthService } from '../../services/auth.service';
+import { InstanceConfigService } from '../../../../core/services/instance-config.service';
 import { InputComponent } from '../../../../shared/components/input/input.component';
 import { PasswordInputComponent } from '../../../../shared/components/password-input/password-input.component';
 import { CheckboxComponent } from '../../../../shared/components/checkbox/checkbox.component';
@@ -22,6 +23,7 @@ export class LoginComponent {
   protected i18n = inject(I18nService);
   private auth = inject(AuthService);
   private router = inject(Router);
+  protected instance = inject(InstanceConfigService);
 
   email = signal('');
   password = signal('');
@@ -33,6 +35,13 @@ export class LoginComponent {
   // Shown when login is blocked because the email isn't verified yet.
   needsVerification = signal(false);
   resendDone = signal(false);
+
+  constructor() {
+    // A fresh self-hosted instance has no account to log into yet: go straight to setup.
+    if (this.instance.config().setupRequired) {
+      this.router.navigate(['/auth/register']);
+    }
+  }
 
   async submit(): Promise<void> {
     this.error.set('');

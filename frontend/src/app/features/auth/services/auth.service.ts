@@ -15,6 +15,8 @@ interface AuthResponse {
 interface RegisterResponse {
   verificationRequired: boolean;
   email: string;
+  /** Present on self-hosted instances, where an account is verified and logged in at once. */
+  auth?: AuthResponse | null;
 }
 
 interface RegisterRequest {
@@ -62,12 +64,19 @@ export class AuthService {
     }
   }
 
-  /** Registers a new account. No tokens are issued — the user must verify their email first. */
-  async register(request: RegisterRequest): Promise<{ success: boolean; email?: string; error?: string }> {
+  /**
+   * Registers a new account. On the hosted SaaS no tokens are issued (the user must verify their
+   * email first); on a self-hosted instance the response carries tokens and `loggedIn` is true.
+   */
+  async register(request: RegisterRequest): Promise<{ success: boolean; email?: string; loggedIn?: boolean; error?: string }> {
     try {
       const response = await firstValueFrom(
         this.http.post<RegisterResponse>(`${this.authUrl}/register`, request)
       );
+      if (!response.verificationRequired && response.auth) {
+        this.tokenService.saveTokens(response.auth.accessToken, response.auth.refreshToken, response.auth.role);
+        return { success: true, email: response.email, loggedIn: true };
+      }
       return { success: true, email: response.email };
     } catch (err: any) {
       return { success: false, error: humanizeError(err, 'Registration failed') };

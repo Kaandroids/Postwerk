@@ -78,6 +78,11 @@ const DICT: Record<Lang, Record<string, string>> = {
 
     register_title: 'Konto erstellen',
     register_subtitle: 'Starten Sie kostenlos. Keine Kreditkarte erforderlich.',
+    selfhost_setup_title: 'Postwerk einrichten',
+    selfhost_setup_subtitle: 'Legen Sie das erste Konto an. Es wird zum Administrator dieser Instanz.',
+    selfhost_register_subtitle: 'Erstellen Sie Ihr Konto auf dieser Postwerk-Instanz.',
+    selfhost_registration_closed: 'Die Registrierung ist auf dieser Instanz deaktiviert. Bitten Sie den Administrator um ein Konto.',
+    selfhost_forgot_no_mail: 'Passwort vergessen? Ein Administrator kann es im Admin-Bereich zurücksetzen.',
     register_namePlaceholder: 'Anna Schmidt',
     register_companyPlaceholder: 'Firma GmbH',
     register_phonePlaceholder: '+49 30 12345678',
@@ -3728,6 +3733,11 @@ const DICT: Record<Lang, Record<string, string>> = {
 
     register_title: 'Create account',
     register_subtitle: 'Start free. No credit card required.',
+    selfhost_setup_title: 'Set up Postwerk',
+    selfhost_setup_subtitle: 'Create the first account. It becomes the administrator of this instance.',
+    selfhost_register_subtitle: 'Create your account on this Postwerk instance.',
+    selfhost_registration_closed: 'Registration is disabled on this instance. Ask the administrator for an account.',
+    selfhost_forgot_no_mail: 'Forgot your password? An administrator can reset it in the admin area.',
     register_namePlaceholder: 'Anna Schmidt',
     register_companyPlaceholder: 'Acme Inc.',
     register_phonePlaceholder: '+1 555 123 4567',

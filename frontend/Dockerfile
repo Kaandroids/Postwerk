@@ -1,5 +1,6 @@
 # Stage 1: Build
-FROM node:22-alpine AS build
+# Build on the runner's own platform: the static bundle runs anywhere, so multi-arch images need no emulation.
+FROM --platform=$BUILDPLATFORM node:22-alpine AS build
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci || npm install --no-audit

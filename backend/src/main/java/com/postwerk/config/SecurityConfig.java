@@ -37,13 +37,16 @@ public class SecurityConfig {
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final RateLimitFilter rateLimitFilter;
     private final CustomUserDetailsService userDetailsService;
+    private final SelfHostedMode selfHostedMode;
 
     @Value("${springdoc.swagger-ui.enabled:true}")
     private boolean swaggerEnabled;
 
     public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter,
                           RateLimitFilter rateLimitFilter,
-                          CustomUserDetailsService userDetailsService) {
+                          CustomUserDetailsService userDetailsService,
+                          SelfHostedMode selfHostedMode) {
+        this.selfHostedMode = selfHostedMode;
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
         this.rateLimitFilter = rateLimitFilter;
         this.userDetailsService = userDetailsService;
@@ -66,9 +69,15 @@ public class SecurityConfig {
             .exceptionHandling(ex -> ex.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
             .authorizeHttpRequests(auth -> {
                 auth.requestMatchers("/api/v1/auth/**").permitAll()
-                    .requestMatchers("/api/v1/health").permitAll()
-                    .requestMatchers("/api/v1/wizard/chat", "/api/v1/wizard/session/**").permitAll()
+                    .requestMatchers("/api/v1/health", "/api/v1/config").permitAll()
                     .requestMatchers(WebhookConstants.HOOKS_PATH_PREFIX + "**").permitAll();
+                // The no-login onboarding wizard spends the instance's Gemini key, so a self-hosted
+                // install keeps it closed to the public.
+                if (selfHostedMode.isEnabled()) {
+                    auth.requestMatchers("/api/v1/wizard/**").denyAll();
+                } else {
+                    auth.requestMatchers("/api/v1/wizard/chat", "/api/v1/wizard/session/**").permitAll();
+                }
                 // Only expose Swagger UI when enabled (dev profile)
                 if (swaggerEnabled) {
                     auth.requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs", "/v3/api-docs/**").permitAll();

@@ -4,15 +4,11 @@ name: Deploy
 # images ONCE, pushes them to Artifact Registry, then deploys to the VM over an
 # IAP tunnel. Auth to GCP is keyless via Workload Identity Federation — no
 # long-lived service-account key is stored in GitHub.
+#
+# postwerk.io is shut down, so this no longer runs on push: start it by hand if the hosted
+# instance ever comes back. Self-hostable images are published by release.yml.
 on:
-  push:
-    branches: [main]
-    paths-ignore:
-      - '**.md'
-      - 'doc/**'
-      - 'LICENSE'
-      - '.gitignore'
-      - 'terraform/**'   # infra is applied with `terraform apply`, not this pipeline
+  workflow_dispatch:
 
 # Never run two production deploys at once; queue them instead of cancelling.
 concurrency:

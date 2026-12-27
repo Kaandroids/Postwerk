@@ -19,11 +19,24 @@
       }
     </div>
   </div>
+} @else if (!instance.config().registrationOpen) {
+  <div class="form-card fade-enter" data-testid="register-closed">
+    <h1 class="title">{{ i18n.t('register_title') }}</h1>
+    <p class="subtitle">{{ i18n.t('selfhost_registration_closed') }}</p>
+    <app-button variant="primary" routerLink="/auth/login">
+      {{ i18n.t('reset_back') }}
+    </app-button>
+  </div>
 } @else {
 <div class="form-card fade-enter">
   <div class="eyebrow">{{ i18n.t('brandTagline') }}</div>
-  <h1 class="title">{{ i18n.t('register_title') }}</h1>
-  <p class="subtitle">{{ i18n.t('register_subtitle') }}</p>
+  @if (instance.config().setupRequired) {
+    <h1 class="title">{{ i18n.t('selfhost_setup_title') }}</h1>
+    <p class="subtitle">{{ i18n.t('selfhost_setup_subtitle') }}</p>
+  } @else {
+    <h1 class="title">{{ i18n.t('register_title') }}</h1>
+    <p class="subtitle">{{ i18n.t(selfHosted ? 'selfhost_register_subtitle' : 'register_subtitle') }}</p>
+  }
 
   <form class="form" (ngSubmit)="submit()" novalidate>
     <app-error-banner [message]="error()" />
@@ -52,6 +65,7 @@
       name="email"
     />
 
+    @if (!selfHosted) {
     <app-input
       [label]="i18n.t('company')"
       [aux]="i18n.t('optional')"
@@ -75,6 +89,7 @@
       (ngModelChange)="phone.set($event)"
       name="phone"
     />
+    }
 
     <div class="field">
       <label class="field-label" for="reg-password">
@@ -104,6 +119,8 @@
       />
     </div>
 
+    <!-- Terms, privacy policy and marketing mail belong to the hosted SaaS, not a self-hosted instance. -->
+    @if (!selfHosted) {
     <app-checkbox
       [error]="!!fieldErr()['terms']"
       [ngModel]="terms()"
@@ -118,15 +135,18 @@
       (ngModelChange)="marketing.set($event)"
       name="marketing"
     >{{ i18n.t('register_marketing') }}</app-checkbox>
+    }
 
     <app-button type="submit" variant="primary" [disabled]="loading()">
       {{ loading() ? i18n.t('loading') : i18n.t('register_submit') }}
     </app-button>
   </form>
 
-  <div class="alt-cta">
-    {{ i18n.t('register_haveAccount') }}
-    <a routerLink="/auth/login" class="link-accent">{{ i18n.t('register_loginLink') }}</a>
-  </div>
+  @if (!instance.config().setupRequired) {
+    <div class="alt-cta">
+      {{ i18n.t('register_haveAccount') }}
+      <a routerLink="/auth/login" class="link-accent">{{ i18n.t('register_loginLink') }}</a>
+    </div>
+  }
 </div>
 }

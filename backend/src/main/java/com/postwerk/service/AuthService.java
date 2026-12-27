@@ -1,11 +1,13 @@
 package com.postwerk.service;
 
+import com.postwerk.config.SelfHostedMode;
 import com.postwerk.dto.auth.*;
 import com.postwerk.exception.AuthException;
 import com.postwerk.exception.EmailNotVerifiedException;
 import com.postwerk.model.AuditAction;
-import com.postwerk.model.Plan;
 import com.postwerk.model.User;
+import com.postwerk.model.enums.Role;
+import com.postwerk.model.enums.StaffRole;
 import com.postwerk.repository.PlanRepository;
 import com.postwerk.repository.UserRepository;
 import java.time.Instant;
@@ -44,6 +46,8 @@ public class AuthService {
     private final VerificationTokenService verificationTokenService;
     private final AuthMailService authMailService;
     private final WizardService wizardService;
+    private final SelfHostedMode selfHostedMode;
+    private final PlanCacheService planCacheService;
 
     public AuthService(UserRepository userRepository,
                        PlanRepository planRepository,
@@ -58,7 +62,11 @@ public class AuthService {
                        OrganizationService organizationService,
                        VerificationTokenService verificationTokenService,
                        AuthMailService authMailService,
-                       WizardService wizardService) {
+                       WizardService wizardService,
+                       SelfHostedMode selfHostedMode,
+                       PlanCacheService planCacheService) {
+        this.selfHostedMode = selfHostedMode;
+        this.planCacheService = planCacheService;
         this.userRepository = userRepository;
         this.planRepository = planRepository;
         this.passwordEncoder = passwordEncoder;
@@ -82,6 +90,14 @@ public class AuthService {
      * long) gap until the user verifies.
      */
     public RegisterResponse register(RegisterRequest request, String ipAddress) {
+        boolean selfHosted = selfHostedMode.isEnabled();
+        // Self-hosted: the first account sets the instance up and becomes its admin. After that,
+        // ALLOW_REGISTRATION=false closes sign-up (the admin adds people by inviting them once
+        // they exist, or by turning registration back on).
+        boolean firstAccount = selfHosted && userRepository.count() == 0;
+        if (selfHosted && !firstAccount && !selfHostedMode.isRegistrationAllowed()) {
+            throw new AuthException("Registration is disabled on this instance. Ask the administrator for an account.");
+        }
         if (userRepository.existsByEmail(request.email())) {
             throw new AuthException("Registration failed. Please try again or use a different email.");
         }
@@ -93,7 +109,9 @@ public class AuthService {
                 .fullName(request.fullName())
                 .company(request.company())
                 .phone(request.phone())
-                .emailVerified(false)
+                // Self-hosted instances need no mail server to sign up: accounts start verified.
+                .emailVerified(selfHosted)
+                .emailVerifiedAt(selfHosted ? now : null)
                 .marketingOptIn(request.marketingOptIn())
                 .privacyAcceptedAt(now)
                 .termsAcceptedAt(now)
@@ -101,7 +119,13 @@ public class AuthService {
                 .marketingOptedInAt(request.marketingOptIn() ? now : null)
                 .build();
 
-        planRepository.findByName(Plan.DEFAULT_PLAN_NAME).ifPresent(user::setPlan);
+        if (firstAccount) {
+            user.setRole(Role.ADMIN);
+            user.setStaffRole(StaffRole.SUPER_ADMIN);
+            user.setStaffRoleSince(now);
+        }
+
+        planRepository.findByName(planCacheService.defaultPlanName()).ifPresent(user::setPlan);
         userRepository.save(user);
 
         // Multi-tenant (#4): every new user gets a personal workspace (OWNER) so all their
@@ -114,11 +138,25 @@ public class AuthService {
 
         auditService.log(user.getId(), AuditAction.USER_REGISTERED, ipAddress);
 
+        if (selfHosted) {
+            if (firstAccount) {
+                log.info("Self-hosted setup: {} registered as the instance administrator", user.getEmail());
+            }
+            user.setLastLoginAt(now);
+            user.setLastLoginIp(ipAddress);
+            userRepository.save(user);
+            UserDetails userDetails = userDetailsService.loadUserByUsername(user.getEmail());
+            AuthResponse auth = new AuthResponse(jwtService.generateAccessToken(userDetails),
+                    refreshTokenService.create(user.getEmail()),
+                    jwtService.getAccessTokenExpirationMs(), user.getRole().name());
+            return new RegisterResponse(false, user.getEmail(), auth);
+        }
+
         // Send the verification link. Best-effort inside AuthMailService; the user can resend.
         String token = verificationTokenService.createVerificationToken(user.getId());
         authMailService.sendVerificationEmail(user, token, request.lang());
 
-        return new RegisterResponse(true, user.getEmail());
+        return new RegisterResponse(true, user.getEmail(), null);
     }
 
     /**

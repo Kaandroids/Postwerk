@@ -1,5 +1,6 @@
 package com.postwerk.service;
 
+import com.postwerk.config.SelfHostedMode;
 import com.postwerk.exception.ResourceNotFoundException;
 import com.postwerk.model.Organization;
 import com.postwerk.model.Plan;
@@ -30,9 +31,12 @@ public class PlanCacheService {
     private final UserRepository userRepository;
     private final PlanRepository planRepository;
     private final OrganizationRepository organizationRepository;
+    private final SelfHostedMode selfHostedMode;
 
     public PlanCacheService(UserRepository userRepository, PlanRepository planRepository,
-                            OrganizationRepository organizationRepository) {
+                            OrganizationRepository organizationRepository,
+                            SelfHostedMode selfHostedMode) {
+        this.selfHostedMode = selfHostedMode;
         this.userRepository = userRepository;
         this.planRepository = planRepository;
         this.organizationRepository = organizationRepository;
@@ -71,8 +75,14 @@ public class PlanCacheService {
     }
 
     private Plan defaultPlan() {
-        return planRepository.findByName(Plan.DEFAULT_PLAN_NAME)
-                .orElseThrow(() -> new IllegalStateException(Plan.DEFAULT_PLAN_NAME + " plan not found"));
+        String name = defaultPlanName();
+        return planRepository.findByName(name)
+                .orElseThrow(() -> new IllegalStateException(name + " plan not found"));
+    }
+
+    /** Plan new accounts get: STARTER on the hosted SaaS, the unlimited SELF_HOSTED plan otherwise. */
+    public String defaultPlanName() {
+        return selfHostedMode.isEnabled() ? SelfHostedMode.PLAN_NAME : Plan.DEFAULT_PLAN_NAME;
     }
 
     @CacheEvict(value = "userPlans", key = "#userId")

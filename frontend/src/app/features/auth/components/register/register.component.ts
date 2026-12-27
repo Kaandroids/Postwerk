@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { RouterLink, ActivatedRoute } from '@angular/router';
+import { RouterLink, ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { I18nService } from '../../../../core/services/i18n.service';
+import { InstanceConfigService } from '../../../../core/services/instance-config.service';
 import { AuthService } from '../../services/auth.service';
 import { InputComponent } from '../../../../shared/components/input/input.component';
 import { PasswordInputComponent } from '../../../../shared/components/password-input/password-input.component';
@@ -23,6 +24,10 @@ export class RegisterComponent {
   protected i18n = inject(I18nService);
   private auth = inject(AuthService);
   private route = inject(ActivatedRoute);
+  private router = inject(Router);
+  protected instance = inject(InstanceConfigService);
+  /** Self-hosted: no terms/marketing consent, no sales fields, logged in right after sign-up. */
+  protected readonly selfHosted = this.instance.selfHosted;
 
   name = signal('');
   email = signal('');
@@ -49,7 +54,7 @@ export class RegisterComponent {
     else if (!this.auth.isValidEmail(this.email())) errs['email'] = true;
     if (this.password().length < 8) errs['password'] = true;
     if (this.password() !== this.confirm()) errs['confirm'] = true;
-    if (!this.terms()) errs['terms'] = true;
+    if (!this.terms() && !this.selfHosted) errs['terms'] = true;
 
     if (Object.keys(errs).length) {
       this.fieldErr.set(errs);
@@ -93,6 +98,12 @@ export class RegisterComponent {
     if (result.success) {
       // The wizard session was claimed during registration — drop the local handle.
       sessionStorage.removeItem('wizard_session_id');
+      if (result.loggedIn) {
+        // Setup is done, and sign-up may now be closed (ALLOW_REGISTRATION=false): refresh.
+        void this.instance.load();
+        this.router.navigate(['/dashboard']);
+        return;
+      }
       this.registeredEmail.set(result.email ?? this.email());
     } else {
       this.error.set(result.error || this.i18n.t('register_error_required'));

@@ -1,5 +1,6 @@
 # Stage 1: Build
-FROM eclipse-temurin:21-jdk-alpine AS build
+# Build on the runner's own platform: the jar runs anywhere, so multi-arch images need no emulation.
+FROM --platform=$BUILDPLATFORM eclipse-temurin:21-jdk-alpine AS build
 WORKDIR /app
 COPY .mvn/ .mvn/
 COPY mvnw pom.xml ./
@@ -18,6 +19,11 @@ RUN apk add --no-cache curl
 
 WORKDIR /app
 COPY --from=build /app/target/*.jar app.jar
+COPY --chmod=755 docker-entrypoint.sh /app/docker-entrypoint.sh
+
+# Generated secrets live here (mount a volume on /data to keep them across upgrades).
+RUN mkdir -p /data/secrets && chown -R appuser:appuser /data
+VOLUME /data
 
 # Run as non-root
 USER appuser
@@ -28,4 +34,5 @@ EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
   CMD curl -f http://localhost:8080/api/v1/health || exit 1
 
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-jar", "app.jar"]
+# Generates JWT_SECRET / ENCRYPTION_KEY on first start when unset, then runs the jar.
+ENTRYPOINT ["/app/docker-entrypoint.sh"]
