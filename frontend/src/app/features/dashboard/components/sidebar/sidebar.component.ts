@@ -9,6 +9,7 @@ import { UserService } from '../../../../core/services/user.service';
 import { WorkspaceService } from '../../../../core/services/workspace.service';
 import { OrganizationService } from '../../../../core/services/organization.service';
 import { FolderService } from '../../../../core/services/folder.service';
+import { InstanceConfigService } from '../../../../core/services/instance-config.service';
 import { AuthService } from '../../../auth/services/auth.service';
 import { ConfirmDialogService } from '../../../../shared/services/confirm-dialog.service';
 import { IconComponent } from '../../../../shared/components/icon/icon.component';
@@ -43,6 +44,14 @@ export class SidebarComponent {
   private authService = inject(AuthService);
   private confirmDialog = inject(ConfirmDialogService);
   private destroyRef = inject(DestroyRef);
+  private instance = inject(InstanceConfigService);
+
+  /** Billing pages of the hosted SaaS; a self-hosted instance has one unlimited plan and no prices. */
+  private static readonly SAAS_BILLING_KEYS = new Set(['plans', 'admin/plans-subscriptions', 'admin/pricing']);
+
+  private isAvailable(key: string): boolean {
+    return !(this.instance.selfHosted && SidebarComponent.SAAS_BILLING_KEYS.has(key));
+  }
 
   creatingFolder = signal(false);
   folderError = signal<string | null>(null);
@@ -158,7 +167,7 @@ export class SidebarComponent {
       if (it.children) {
         const children = it.children.filter(c => !c.perm || this.org.can(c.perm));
         if (children.length) out.push({ ...it, children });
-      } else if (!it.perm || this.org.can(it.perm)) {
+      } else if ((!it.perm || this.org.can(it.perm)) && this.isAvailable(it.key)) {
         out.push(it);
       }
     }
@@ -213,7 +222,7 @@ export class SidebarComponent {
   /** Admin nav filtered to the destinations the caller's staff role can access (empty groups dropped). */
   visibleAdminGroups = computed(() =>
     this.adminNavGroups
-      .map(g => ({ sectionKey: g.sectionKey, items: g.items.filter(it => this.adminIdentity.has(it.perm)) }))
+      .map(g => ({ sectionKey: g.sectionKey, items: g.items.filter(it => this.adminIdentity.has(it.perm) && this.isAvailable(it.key)) }))
       .filter(g => g.items.length > 0)
   );
 

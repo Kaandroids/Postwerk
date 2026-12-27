@@ -48,7 +48,9 @@
         (ngModelChange)="remember.set($event)"
         name="remember"
       >{{ i18n.t('login_remember') }}</app-checkbox>
-      <a routerLink="/auth/reset-password" class="link forgot">{{ i18n.t('login_forgot') }}</a>
+      @if (instance.config().mailEnabled) {
+        <a routerLink="/auth/reset-password" class="link forgot">{{ i18n.t('login_forgot') }}</a>
+      }
     </div>
 
     <app-button type="submit" variant="primary" [disabled]="loading()">
@@ -56,8 +58,14 @@
     </app-button>
   </form>
 
-  <div class="alt-cta">
-    {{ i18n.t('login_noAccount') }}
-    <a routerLink="/auth/register" class="link-accent">{{ i18n.t('login_signupLink') }}</a>
-  </div>
+  @if (!instance.config().mailEnabled) {
+    <p class="alt-cta muted">{{ i18n.t('selfhost_forgot_no_mail') }}</p>
+  }
+
+  @if (instance.config().registrationOpen) {
+    <div class="alt-cta">
+      {{ i18n.t('login_noAccount') }}
+      <a routerLink="/auth/register" class="link-accent">{{ i18n.t('login_signupLink') }}</a>
+    </div>
+  }
 </div>

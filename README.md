@@ -12,12 +12,12 @@
 </p>
 
 <p>
-  🔗 <strong>Live:</strong> <a href="https://postwerk.io">postwerk.io</a> &nbsp;·&nbsp; <em>open beta</em>
+  The hosted beta at postwerk.io has been shut down. <strong>Postwerk is now self-hosted:</strong> run it on your own machine or server with one Docker command, see <a href="#self-hosting">Self-hosting</a>.
 </p>
 
 <p>
   <a href="https://github.com/Kaandroids/Postwerk/actions/workflows/ci.yml"><img src="https://github.com/Kaandroids/Postwerk/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-  <a href="https://github.com/Kaandroids/Postwerk/actions/workflows/deploy.yml"><img src="https://github.com/Kaandroids/Postwerk/actions/workflows/deploy.yml/badge.svg" alt="Deploy" /></a>
+  <a href="https://github.com/Kaandroids/Postwerk/actions/workflows/release.yml"><img src="https://github.com/Kaandroids/Postwerk/actions/workflows/release.yml/badge.svg" alt="Publish images" /></a>
   <a href="https://codecov.io/gh/Kaandroids/Postwerk"><img src="https://codecov.io/gh/Kaandroids/Postwerk/branch/main/graph/badge.svg" alt="Coverage" /></a>
 </p>
 
@@ -40,6 +40,36 @@
 <p align="center"><em>Building & running an email automation with the AI assistant — no code.</em></p>
 
 ---
+
+## Self-hosting
+
+You need [Docker](https://docs.docker.com/get-docker/) (Docker Desktop on macOS and Windows). Images are published for `amd64` and `arm64`, so Apple-silicon Macs, Raspberry Pis and ARM servers work too.
+
+```bash
+mkdir postwerk && cd postwerk
+curl -O https://raw.githubusercontent.com/Kaandroids/Postwerk/main/selfhost/docker-compose.yml
+docker compose up -d
+```
+
+Open **http://localhost:8080** and create the first account: it becomes the administrator of your instance.
+
+**Optional settings** go in a `.env` file next to `docker-compose.yml`. Start from [`selfhost/.env.example`](selfhost/.env.example), then run `docker compose up -d` again.
+
+| Setting | What it does |
+|---|---|
+| `GEMINI_API_KEY` | Turns on the AI features: the assistant and the AI categorize, extract and search nodes. Get a key at [aistudio.google.com](https://aistudio.google.com/apikey); you pay Google directly. Without one, mail sync, filters and non-AI automations still work. |
+| `ALLOW_REGISTRATION=false` | Closes sign-up once your accounts exist. The first account can always register. |
+| `POSTWERK_PORT`, `POSTWERK_BIND` | Port, and whether only this machine (`127.0.0.1`, the default) or your network (`0.0.0.0`) can reach it. |
+| `POSTWERK_URL` | The address people use, e.g. `https://postwerk.example.com` behind your reverse proxy. Used in webhook URLs and links. |
+| `MAIL_*` | SMTP for password-reset mail. Without it, an administrator resets passwords in the admin area. Connecting mailboxes needs none of this. |
+
+**How a self-hosted instance differs from the old SaaS:** no plans, limits or prices (every workspace is unlimited), no email verification, no landing or legal pages, and no public no-login onboarding wizard (it would let anyone spend your Gemini key). The admin area (users, organizations, AI usage, system health, audit log) is still there.
+
+**Upgrade:** `docker compose pull && docker compose up -d`. Database migrations run on their own.
+
+**Back up** the Docker volumes `postwerk_postgres_data` (all your data) and `postwerk_backend_data`. The second one holds the generated encryption key: stored mailbox passwords cannot be decrypted without it.
+
+**Exposing it to the internet:** put a reverse proxy with HTTPS (Caddy, Traefik, nginx) in front of the `web` container, set `POSTWERK_URL`, and set `ALLOW_REGISTRATION=false`.
 
 ## Overview
 

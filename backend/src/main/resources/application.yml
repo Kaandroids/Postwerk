@@ -164,6 +164,11 @@ springdoc:
     path: /v3/api-docs
 
 app:
+  # Self-hosted install (SELF_HOSTED=true): unlimited plan, no email verification, first account is
+  # the admin, public onboarding wizard off. ALLOW_REGISTRATION=false closes sign-up after setup.
+  self-hosted:
+    enabled: ${SELF_HOSTED:false}
+    allow-registration: ${ALLOW_REGISTRATION:true}
   public-base-url: ${APP_PUBLIC_BASE_URL:http://localhost:8080}
   # Base URL of the Angular frontend — used to build clickable email links (verify, reset).
   # In prod the frontend and API share the domain (Caddy path-routes); in dev the SPA is on :4200.

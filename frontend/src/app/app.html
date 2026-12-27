@@ -1,2 +1,5 @@
 <router-outlet />
-<app-cookie-consent />
+<!-- postwerk.io's consent banner (links its privacy policy); a self-hosted instance sets no such cookies. -->
+@if (!instance.selfHosted) {
+  <app-cookie-consent />
+}
